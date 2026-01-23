@@ -1,10 +1,11 @@
 
 # Ray Tune Hyperparameter Tuning Example for cuML Random Forest
 
-from cuml.datasets.classification import make_classification
+from sklearn.datasets import make_classification
+from sklearn.model_selection import train_test_split
 from cuml.ensemble import RandomForestClassifier
 from cuml.metrics import accuracy_score
-from cuml.model_selection import train_test_split
+
 import ray
 from ray import tune
 from ray.tune import TuneConfig, RunConfig
@@ -16,7 +17,7 @@ def train_rf(config, data_dict):
     
     Args:
         config: Dictionary of hyperparameters from Ray Tune
-        data_dict: Dictionary containing training and test data
+        data_dict: Dictionary containing training and test data (NumPy arrays)
     """
     # Extract data
     X_train = data_dict["X_train"]
@@ -53,9 +54,9 @@ def main():
     
     print(f"Ray cluster resources: {ray.cluster_resources()}")
     
-    # Generate synthetic classification dataset using cuML
-    # not sure if worth it to create with cuML since we'll need to transfer data to the GPU anyway during trials,
-    # so this might be counter productive here  
+    # Generate synthetic classification dataset using sklearn (CPU/NumPy)
+    # If I understand correctly with numpy arrays, data stays in CPU memory and is shared via Ray's object store
+    # with zero-copy between workers. Each worker transfers to GPU only when needed.
     print("Generating synthetic dataset...")
     X, y = make_classification(
         n_samples=1000,
@@ -64,14 +65,12 @@ def main():
         random_state=42
     )
     
-    # Split into train and test sets using cuML 
-    # ##REVISIT I'M NOT IF CREATING WITH CUML IS WORTH IT HERE SINCE WE'LL NEED TO TRANSFER DATA TO THE GPU ANYWAY
+    # Split into train and test sets using sklearn (CPU/NumPy)
     X_train, X_test, y_train, y_test = train_test_split(
         X, y, test_size=0.2, random_state=42
     )
     
     # Store data in a dictionary to pass to training function
-    # cuML functions automatically handle GPU data
     data_dict = {
         "X_train": X_train,
         "X_test": X_test,
